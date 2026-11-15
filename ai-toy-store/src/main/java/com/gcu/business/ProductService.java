@@ -2,42 +2,29 @@ package com.gcu.business;
 
 import java.util.List;
 
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 
-import com.gcu.data.CartItemRepository;
-import com.gcu.data.CategoryRepository;
-import com.gcu.data.InventoryRepository;
-import com.gcu.data.OrderItemRepository;
-import com.gcu.data.ProductRepository;
+import com.gcu.data.ProductDataService;
 import com.gcu.data.entity.Category;
 import com.gcu.data.entity.Inventory;
 import com.gcu.data.entity.Product;
 import com.gcu.model.ProductForm;
 
-// database version of the product module (MySQL products, categories and inventory tables)
-// turned on with app.products.in-memory=false in application.properties
+// Milestone 4: database version of the product module (MySQL products, categories and inventory tables)
+// uses ProductDataService, which runs the SQL with Spring JDBC (JdbcTemplate)
+// turned on with app.products.in-memory=false in application.properties (the default now)
 // SpringConfig creates this class as the "productService" bean (IoC), so it has no @Service
 public class ProductService implements ProductServiceInterface {
 
-	private final ProductRepository productRepository;
-	private final CategoryRepository categoryRepository;
-	private final InventoryRepository inventoryRepository;
-	private final CartItemRepository cartItemRepository;
-	private final OrderItemRepository orderItemRepository;
+	private final ProductDataService productDataService;
 
-	public ProductService(ProductRepository productRepository, CategoryRepository categoryRepository,
-			InventoryRepository inventoryRepository, CartItemRepository cartItemRepository,
-			OrderItemRepository orderItemRepository) {
-		this.productRepository = productRepository;
-		this.categoryRepository = categoryRepository;
-		this.inventoryRepository = inventoryRepository;
-		this.cartItemRepository = cartItemRepository;
-		this.orderItemRepository = orderItemRepository;
+	public ProductService(ProductDataService productDataService) {
+		this.productDataService = productDataService;
 	}
 
 	@Override
 	public void init() {
-		System.out.println("ProductService.init(): products come from MySQL");
+		System.out.println("ProductService.init(): products come from MySQL with Spring JDBC");
 	}
 
 	@Override
@@ -47,97 +34,80 @@ public class ProductService implements ProductServiceInterface {
 
 	@Override
 	public List<Product> getAllProducts() {
-		return productRepository.findAll();
+		return productDataService.findAll();
 	}
 
 	// sort can be "name", "price-low" or "price-high" (from the shop page dropdown)
 	@Override
 	public List<Product> getActiveProducts(String sort) {
-		if ("price-low".equals(sort)) {
-			return productRepository.findByActiveTrueOrderByPriceAsc();
-		} else if ("price-high".equals(sort)) {
-			return productRepository.findByActiveTrueOrderByPriceDesc();
-		}
-		return productRepository.findByActiveTrueOrderByNameAsc();
+		return productDataService.findActive(sort);
 	}
 
 	@Override
 	public List<Product> getProductsByCategory(String categoryName) {
-		return productRepository.findByCategoryNameAndActiveTrue(categoryName);
+		return productDataService.findActiveByCategory(categoryName);
 	}
-	
 
 	@Override
 	public List<Product> getFeaturedProducts() {
-		return productRepository.findByFeaturedTrueAndActiveTrue();
+		return productDataService.findFeatured();
 	}
 
 	@Override
 	public List<Product> getNewArrivals() {
-		return productRepository.findTop4ByActiveTrueOrderByCreatedAtDesc();
+		return productDataService.findNewest(4);
 	}
 
 	@Override
 	public Product getProduct(Long id) {
-		return productRepository.findById(id).orElse(null);
+		return productDataService.findById(id);
 	}
 
 	@Override
 	public List<Category> getCategories() {
-		return categoryRepository.findAll();
+		return productDataService.findAllCategories();
 	}
 
 	@Override
 	public boolean skuExists(String sku) {
-		return productRepository.existsBySku(sku);
+		return productDataService.skuExists(sku);
 	}
 
+	// product creation: inserts into products and inventory
 	@Override
-	@Transactional
 	public Product createProduct(ProductForm form) {
 		Product product = new Product();
 		copyFormToProduct(form, product);
-		product = productRepository.save(product);
-
-		// every product gets a row in inventory
-		Inventory inventory = new Inventory(product, form.getQuantity());
-		inventoryRepository.save(inventory);
-		product.setInventory(inventory);
-		return product;
+		return productDataService.create(product);
 	}
 
 	@Override
-	@Transactional
 	public Product updateProduct(ProductForm form) {
-		Product product = productRepository.findById(form.getId()).orElse(null);
+		Product product = productDataService.findById(form.getId());
 		if (product == null) {
 			return null;
 		}
 		copyFormToProduct(form, product);
-		productRepository.save(product);
-
-		Inventory inventory = inventoryRepository.findByProductId(product.getId())
-				.orElse(new Inventory(product, 0));
-		inventory.setQuantityOnHand(form.getQuantity());
-		inventoryRepository.save(inventory);
-		return product;
+		productDataService.update(product);
+		return productDataService.findById(product.getId());
 	}
 
 	// if the product is already in a cart or an order the foreign keys won't let us delete it,
 	// so in that case we just set it inactive so it stops showing in the shop
 	@Override
-	@Transactional
 	public void deleteProduct(Long id) {
-		Product product = productRepository.findById(id).orElse(null);
-		if (product == null) {
+		if (productDataService.findById(id) == null) {
 			return;
 		}
-		if (cartItemRepository.existsByProductId(id) || orderItemRepository.existsByProductId(id)) {
-			product.setActive(false);
-			productRepository.save(product);
-		} else {
-			inventoryRepository.findByProductId(id).ifPresent(inventoryRepository::delete);
-			productRepository.delete(product);
+		if (productDataService.isInCartOrOrder(id)) {
+			productDataService.setActive(id, false);
+			return;
+		}
+		try {
+			productDataService.delete(id);
+		} catch (DataIntegrityViolationException e) {
+			// some other table still points at this product, so hide it instead
+			productDataService.setActive(id, false);
 		}
 	}
 
@@ -157,12 +127,16 @@ public class ProductService implements ProductServiceInterface {
 	}
 
 	private void copyFormToProduct(ProductForm form, Product product) {
-		Category category = categoryRepository.findById(form.getCategoryId()).orElse(null);
+		Category category = productDataService.findCategoryById(form.getCategoryId());
 		product.setCategory(category);
 		product.setSku(form.getSku());
 		product.setName(form.getName());
 		product.setDescription(form.getDescription());
 		product.setPrice(form.getPrice());
 		product.setFeatured(form.isFeatured());
+		// the quantity is saved to the inventory table by ProductDataService
+		Inventory inventory = product.getInventory() != null ? product.getInventory() : new Inventory(product, 0);
+		inventory.setQuantityOnHand(form.getQuantity());
+		product.setInventory(inventory);
 	}
 }
