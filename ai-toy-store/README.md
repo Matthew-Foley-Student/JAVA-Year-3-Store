@@ -23,7 +23,7 @@ Hibernate is set to `ddl-auto=none`, so it uses the tables from the SQL scripts 
 | --- | --- |
 | `com.gcu.controller` | Controllers with the @GetMapping/@PostMapping routes for each page |
 | `com.gcu.business` | Services with the business logic (products, users, cart, orders) |
-| `com.gcu.data` | Spring Data JPA repositories |
+| `com.gcu.data` | Spring JDBC data services (`DataAccessInterface`, `UserDataService`, `ProductDataService`) and the Spring Data JPA repositories the cart and orders still use |
 | `com.gcu.data.entity` | JPA entities that map to the database tables |
 | `com.gcu.model` | Form objects with validation for the create/update/sign up/login pages |
 
@@ -83,10 +83,32 @@ content in `<main layout:fragment="content">`. The nav is in `templates/fragment
 - `Milestone3Tests` checks that Spring injects the right beans and that create product, sign up and login work
   with no database.
 
+## Milestone 4: login, registration and products in MySQL with Spring JDBC
+
+- New DAO layer in `com.gcu.data`:
+  - `DataAccessInterface<T>`: the CRUD methods every data service has (`findAll`, `findById`, `create`, `update`, `delete`).
+  - `UserDataService`: SQL for the `users` table (sign up, find by username or email, check if taken).
+  - `ProductDataService`: SQL for `products`, `categories` and `inventory` (create, read, update, delete, shop queries).
+  - Both are `@Repository` beans that use the `JdbcTemplate` Spring Boot builds from `spring.datasource.*`.
+- `UserService` and `ProductService` now call these data services instead of JPA repositories, and
+  `SpringConfig` creates them by default (`app.users.in-memory=false`, `app.products.in-memory=false`).
+  Controllers didn't change at all, because they only use `UserServiceInterface` and `ProductServiceInterface`.
+- Creating a product inserts into `products` and `inventory` in one transaction (`@Transactional`), so you never
+  get a product without an inventory row. Delete removes the inventory row first because of the foreign key, and
+  if the product is already in a cart or order it's hidden (`active = false`) instead.
+- Passwords are still saved as BCrypt hashes. All SQL uses `?` parameters, so user input can't inject SQL.
+- The cart and orders still use the JPA repositories on the same database, and they work with users and products
+  saved by the JDBC services (sign up, create a product, add it to the cart and check out all work).
+- To see the SQL in the console, uncomment `logging.level.org.springframework.jdbc.core.JdbcTemplate=DEBUG`.
+- To run without MySQL like Milestone 3, set both properties back to `true`.
+- `Milestone4Tests` signs up, logs in, creates, updates and deletes a product through the controllers and checks
+  the rows in the database (H2 in MySQL mode, so the tests don't need MySQL running).
+- Also fixed: the Milestone 3 merge left `<<<<<<<` conflict markers in `login.html`, `sign-up.html`, `account.html`,
+  `product-create.html` and `style.css`, which crashed those pages.
+
 ## Notes / still to do
 
 - Entities are done for the 8 core tables. The other 14 (addresses, promo codes, loyalty, polls, etc.) are next.
-- Login, sign up and products don't use the database yet (Milestone 2 and 3 requirement). See above.
 - Login just saves the user in the session for now. We can switch to Spring Security when we get to it in class, and lock `/products` to admins.
 - Cart only works when logged in because `shopping_carts.user_id` is required. Guest cart can come later.
 - Tax (8%) and shipping ($5.99) are hard coded in `OrderService` for now.

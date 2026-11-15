@@ -149,6 +149,11 @@ public class Product {
 		return createdAt;
 	}
 
+	// used by ProductDataService (JDBC) when it reads a row from the products table
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
+
 	public Inventory getInventory() {
 		return inventory;
 	}

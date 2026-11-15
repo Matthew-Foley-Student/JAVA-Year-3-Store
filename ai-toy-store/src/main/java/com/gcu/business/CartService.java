@@ -22,11 +22,11 @@ public class CartService {
 	private final UserRepository userRepository;
 
 	// Milestone 2: accounts are only kept in memory, so there's no users row to link a cart to yet
-	@Value("${app.users.in-memory:true}")
+	@Value("${app.users.in-memory:false}")
 	private boolean usersInMemory;
 
 	// Milestone 3: products are in memory too, so their ids don't match the products table
-	@Value("${app.products.in-memory:true}")
+	@Value("${app.products.in-memory:false}")
 	private boolean productsInMemory;
 
 	public CartService(ShoppingCartRepository cartRepository, ProductRepository productRepository,

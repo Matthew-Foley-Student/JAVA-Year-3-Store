@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.gcu.business.InMemoryProductService;
@@ -25,6 +26,8 @@ import com.gcu.business.UserServiceInterface;
 @SpringBootTest
 @AutoConfigureMockMvc
 @DirtiesContext
+// Milestone 4 made the database the default, so this test turns the in-memory services back on
+@TestPropertySource(properties = { "app.users.in-memory=true", "app.products.in-memory=true" })
 class Milestone3Tests {
 
 	@Autowired
