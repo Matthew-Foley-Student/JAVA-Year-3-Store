@@ -106,10 +106,42 @@ content in `<main layout:fragment="content">`. The nav is in `templates/fragment
 - Also fixed: the Milestone 3 merge left `<<<<<<<` conflict markers in `login.html`, `sign-up.html`, `account.html`,
   `product-create.html` and `style.css`, which crashed those pages.
 
+## Milestone 6: Spring Security
+
+- Added `spring-boot-starter-security` and `thymeleaf-extras-springsecurity5`.
+- `config/SecurityConfig` sets up the `SecurityFilterChain`:
+  - Public: home, shop, about, help, contact, login, sign-up, CSS and images.
+  - `/products/**` (create, update, delete products) needs the `ADMIN` role.
+  - Everything else (account, cart, checkout) needs a login.
+  - Form login at `/login` (username **or** email), failure goes to `/login?error`.
+  - Logout is a POST to `/logout` (with the CSRF token), then `/login?logout`.
+  - A logged in user without the right role sees `/access-denied`.
+  - CSRF protection is on. Thymeleaf adds the `_csrf` field to every `th:action` form automatically.
+- One `BCryptPasswordEncoder` bean is shared by registration (hashing) and login (checking).
+- `UserServiceInterface` now extends `UserDetailsService`. `UserService.loadUserByUsername()` finds the user by
+  username or email with the existing `UserDataService` (JdbcTemplate, `?` parameters) and returns
+  `security/AppUserDetails`, which maps `users.role` to `ROLE_CUSTOMER` / `ROLE_ADMIN`.
+- `AccountController` no longer handles POST `/login` or keeps `userId` in the `HttpSession`. Controllers get the
+  logged in user with `@AuthenticationPrincipal AppUserDetails`. Sign-up logs the new user in right away.
+- The Account menu in the header shows Sign In / Create Account when logged out, and the username, Account Settings,
+  Manage Products (admins only) and Log Out when logged in.
+- `Milestone6Tests` (12 tests) checks public vs. protected pages, BCrypt hashes (60 chars, `$2a$`), the default
+  `CUSTOMER` role, login by username and email, bad logins, admin vs. customer access, CSRF and logout.
+  The Milestone 3 and 4 tests were updated to send the CSRF token and log in as an admin for product pages.
+
+### Making an admin account
+
+New accounts get the `CUSTOMER` role (the column default). To manage products, sign up and then run this once in
+MySQL Workbench (change the username):
+
+    UPDATE users SET role = 'ADMIN' WHERE username = 'admin';
+
+Log out and back in after changing the role. Without a database (`app.users.in-memory=true`) there is a built-in
+admin account: `admin` / `admin123`.
+
 ## Notes / still to do
 
 - Entities are done for the 8 core tables. The other 14 (addresses, promo codes, loyalty, polls, etc.) are next.
-- Login just saves the user in the session for now. We can switch to Spring Security when we get to it in class, and lock `/products` to admins.
 - Cart only works when logged in because `shopping_carts.user_id` is required. Guest cart can come later.
 - Tax (8%) and shipping ($5.99) are hard coded in `OrderService` for now.
 - If a product is already in a cart or an order, delete hides it from the shop (active = false) instead of deleting it, because of the foreign keys.

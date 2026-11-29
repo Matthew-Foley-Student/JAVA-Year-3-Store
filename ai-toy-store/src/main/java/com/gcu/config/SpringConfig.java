@@ -3,6 +3,7 @@ package com.gcu.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.gcu.business.InMemoryProductService;
 import com.gcu.business.InMemoryUserService;
@@ -33,12 +34,14 @@ public class SpringConfig {
 	private boolean productsInMemory;
 
 	// registration and login service
+	// Milestone 6: also the UserDetailsService for Spring Security (see SecurityConfig),
+	// and it gets the shared BCrypt PasswordEncoder bean injected
 	@Bean(name = "userService", initMethod = "init", destroyMethod = "destroy")
-	public UserServiceInterface getUserService(UserDataService userDataService) {
+	public UserServiceInterface getUserService(UserDataService userDataService, PasswordEncoder passwordEncoder) {
 		if (usersInMemory) {
-			return new InMemoryUserService();
+			return new InMemoryUserService(passwordEncoder);
 		}
-		return new UserService(userDataService);
+		return new UserService(userDataService, passwordEncoder);
 	}
 
 	// product creation module (create, view, update, delete products)

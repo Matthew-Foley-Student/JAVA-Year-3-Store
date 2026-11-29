@@ -1,23 +1,29 @@
 package com.gcu.business;
 
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.gcu.data.UserDataService;
 import com.gcu.data.entity.User;
 import com.gcu.model.SignUpForm;
+import com.gcu.security.AppUserDetails;
 
 // Milestone 4: database version of registration and login (MySQL users table)
 // uses UserDataService, which runs the SQL with Spring JDBC (JdbcTemplate)
 // turned on with app.users.in-memory=false in application.properties (the default now)
+// Milestone 6: also the UserDetailsService Spring Security uses to log users in
 // needs the username column from Dominick's ai_toy_store_milestone2_updates.sql script
 // SpringConfig creates this class as the "userService" bean (IoC), so it has no @Service
 public class UserService implements UserServiceInterface {
 
 	private final UserDataService userDataService;
-	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+	// Milestone 6: the BCrypt PasswordEncoder bean from SecurityConfig, injected by SpringConfig
+	private final PasswordEncoder passwordEncoder;
 
-	public UserService(UserDataService userDataService) {
+	public UserService(UserDataService userDataService, PasswordEncoder passwordEncoder) {
 		this.userDataService = userDataService;
+		this.passwordEncoder = passwordEncoder;
 	}
 
 	@Override
@@ -53,14 +59,35 @@ public class UserService implements UserServiceInterface {
 		return userDataService.create(user);
 	}
 
-	// login: look the user up by username or email, then check the password against the BCrypt hash
+	// look the user up by username or email with a parameterized query (no SQL string building)
 	@Override
-	public User login(String usernameOrEmail, String password) {
+	public User findUser(String usernameOrEmail) {
+		if (usernameOrEmail == null || usernameOrEmail.isBlank()) {
+			return null;
+		}
 		String key = usernameOrEmail.trim();
 		// if it has an @ it's an email, otherwise treat it as a username
-		User user = key.contains("@")
+		return key.contains("@")
 				? userDataService.findByEmail(key.toLowerCase())
 				: userDataService.findByUsername(key);
+	}
+
+	// Milestone 6: Spring Security calls this when the login form is posted.
+	// It only loads the user; Spring Security then checks the typed password against
+	// password_hash with the BCrypt PasswordEncoder and logs the user in if it matches.
+	@Override
+	public UserDetails loadUserByUsername(String usernameOrEmail) throws UsernameNotFoundException {
+		User user = findUser(usernameOrEmail);
+		if (user == null) {
+			throw new UsernameNotFoundException("No account for " + usernameOrEmail);
+		}
+		return new AppUserDetails(user);
+	}
+
+	// checks a password directly (used by the tests; the login page uses Spring Security)
+	@Override
+	public User login(String usernameOrEmail, String password) {
+		User user = findUser(usernameOrEmail);
 		if (user != null && passwordEncoder.matches(password, user.getPasswordHash())) {
 			return user;
 		}

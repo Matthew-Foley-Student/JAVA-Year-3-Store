@@ -3,12 +3,15 @@ package com.gcu;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,9 +52,10 @@ class Milestone3Tests {
 	}
 
 	@Test
+	@WithMockUser(roles = "ADMIN") // Milestone 6: product pages are for admins
 	void createProductWithoutDatabase() throws Exception {
 		int before = productService.getAllProducts().size();
-		mvc.perform(post("/products/create")
+		mvc.perform(post("/products/create").with(csrf())
 				.param("sku", "TEST-001").param("name", "Test Toy").param("categoryId", "1")
 				.param("price", "9.99").param("quantity", "3"))
 				.andExpect(status().is3xxRedirection());
@@ -60,21 +64,22 @@ class Milestone3Tests {
 	}
 
 	@Test
+	@WithMockUser(roles = "ADMIN") // Milestone 6: product pages are for admins
 	void createProductShowsErrors() throws Exception {
-		mvc.perform(post("/products/create").param("sku", "TOY-DOG-001"))
+		mvc.perform(post("/products/create").with(csrf()).param("sku", "TOY-DOG-001"))
 				.andExpect(status().isOk())
 				.andExpect(model().attributeHasFieldErrors("productForm", "sku", "name", "price", "categoryId"));
 	}
 
 	@Test
 	void signUpThenLogin() throws Exception {
-		mvc.perform(post("/sign-up")
+		mvc.perform(post("/sign-up").with(csrf())
 				.param("firstName", "Test").param("lastName", "Two").param("email", "two@test.com")
 				.param("phone", "602-555-0000").param("username", "testtwo").param("password", "secret123"))
 				.andExpect(redirectedUrl("/account"));
-		mvc.perform(post("/login").param("username", "testtwo").param("password", "secret123"))
+		mvc.perform(formLogin("/login").user("testtwo").password("secret123"))
 				.andExpect(redirectedUrl("/account"));
-		mvc.perform(post("/login").param("username", "testtwo").param("password", "wrong"))
-				.andExpect(status().isOk());
+		mvc.perform(formLogin("/login").user("testtwo").password("wrong"))
+				.andExpect(redirectedUrl("/login?error"));
 	}
 }
