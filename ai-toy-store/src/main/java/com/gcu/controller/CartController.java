@@ -3,8 +3,7 @@ package com.gcu.controller;
 import java.math.BigDecimal;
 import java.util.NoSuchElementException;
 
-import javax.servlet.http.HttpSession;
-
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,9 +17,11 @@ import com.gcu.business.CartService;
 import com.gcu.business.OrderService;
 import com.gcu.data.entity.Order;
 import com.gcu.data.entity.ShoppingCart;
+import com.gcu.security.AppUserDetails;
 
-// cart only works for logged in users right now since shopping_carts needs a user_id
-// guest cart could be added later with the session
+// cart only works for logged in users since shopping_carts needs a user_id
+// Milestone 6: SecurityConfig sends anyone who isn't logged in to /login before they get here,
+// and the user's id comes from Spring Security (@AuthenticationPrincipal) instead of the HttpSession
 @Controller
 @RequestMapping("/cart")
 public class CartController {
@@ -34,11 +35,8 @@ public class CartController {
 	}
 
 	@GetMapping
-	public String viewCart(HttpSession session, Model model) {
-		Long userId = (Long) session.getAttribute("userId");
-		if (userId == null) {
-			return "redirect:/login";
-		}
+	public String viewCart(@AuthenticationPrincipal AppUserDetails user, Model model) {
+		Long userId = user.getId();
 		checkCartAvailable();
 		ShoppingCart cart = cartService.getCart(userId);
 		BigDecimal subtotal = cart.getSubtotal();
@@ -56,44 +54,32 @@ public class CartController {
 
 	@PostMapping("/add")
 	public String add(@RequestParam Long productId, @RequestParam(defaultValue = "1") int quantity,
-			HttpSession session) {
-		Long userId = (Long) session.getAttribute("userId");
-		if (userId == null) {
-			return "redirect:/login";
-		}
+			@AuthenticationPrincipal AppUserDetails user) {
+		Long userId = user.getId();
 		checkCartAvailable();
 		cartService.addItem(userId, productId, quantity);
 		return "redirect:/cart";
 	}
 
 	@PostMapping("/update")
-	public String update(@RequestParam Long cartItemId, @RequestParam int quantity, HttpSession session) {
-		Long userId = (Long) session.getAttribute("userId");
-		if (userId == null) {
-			return "redirect:/login";
-		}
+	public String update(@RequestParam Long cartItemId, @RequestParam int quantity, @AuthenticationPrincipal AppUserDetails user) {
+		Long userId = user.getId();
 		checkCartAvailable();
 		cartService.updateQuantity(userId, cartItemId, quantity);
 		return "redirect:/cart";
 	}
 
 	@PostMapping("/remove")
-	public String remove(@RequestParam Long cartItemId, HttpSession session) {
-		Long userId = (Long) session.getAttribute("userId");
-		if (userId == null) {
-			return "redirect:/login";
-		}
+	public String remove(@RequestParam Long cartItemId, @AuthenticationPrincipal AppUserDetails user) {
+		Long userId = user.getId();
 		checkCartAvailable();
 		cartService.removeItem(userId, cartItemId);
 		return "redirect:/cart";
 	}
 
 	@PostMapping("/checkout")
-	public String checkout(HttpSession session, RedirectAttributes redirect) {
-		Long userId = (Long) session.getAttribute("userId");
-		if (userId == null) {
-			return "redirect:/login";
-		}
+	public String checkout(@AuthenticationPrincipal AppUserDetails user, RedirectAttributes redirect) {
+		Long userId = user.getId();
 		checkCartAvailable();
 		try {
 			Order order = orderService.placeOrder(userId);
