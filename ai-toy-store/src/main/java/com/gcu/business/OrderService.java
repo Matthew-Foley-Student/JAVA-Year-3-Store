@@ -29,7 +29,7 @@ public class OrderService {
 	private final CartService cartService;
 
 	// Milestone 2: accounts are only in memory, so they can't have orders in the database yet
-	@Value("${app.users.in-memory:true}")
+	@Value("${app.users.in-memory:false}")
 	private boolean usersInMemory;
 
 	public OrderService(OrderRepository orderRepository, InventoryRepository inventoryRepository,

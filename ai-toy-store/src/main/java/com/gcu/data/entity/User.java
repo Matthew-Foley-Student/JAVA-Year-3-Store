@@ -142,7 +142,16 @@ public class User {
 		return createdAt;
 	}
 
+	// used by UserDataService (JDBC) when it reads a row from the users table
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
+
 	public LocalDateTime getUpdatedAt() {
 		return updatedAt;
+	}
+
+	public void setUpdatedAt(LocalDateTime updatedAt) {
+		this.updatedAt = updatedAt;
 	}
 }
