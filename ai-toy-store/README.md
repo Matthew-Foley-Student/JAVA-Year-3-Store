@@ -139,6 +139,33 @@ MySQL Workbench (change the username):
 Log out and back in after changing the role. Without a database (`app.users.in-memory=true`) there is a built-in
 admin account: `admin` / `admin123`.
 
+## Milestone 7: REST API secured with HTTP Basic
+
+Two JSON endpoints in `com.gcu.controller.ProductRestService`. The design is in
+[docs/openapi.yaml](docs/openapi.yaml) (OpenAPI 3 / Swagger, paste it into https://editor.swagger.io to view it).
+
+| Method | URL | What it returns |
+| --- | --- | --- |
+| `GET` | `/api/products` (optional `?sort=name`, `price-low`, `price-high`) | REST API 1: all active products as a JSON array |
+| `GET` | `/api/products/{id}` | REST API 2: one product as JSON, or 404 with a JSON error |
+
+- Every `/api/**` call needs **HTTP Basic** authentication. `SecurityConfig.apiSecurityFilterChain()`
+  loads the account from the MySQL `users` table (username or email) and checks the password with BCrypt,
+  the same way the login page does. Any role (CUSTOMER or ADMIN) can use the API.
+- No login or a wrong password gets `401 Unauthorized` with `WWW-Authenticate: Basic realm="AI Toy Store API"`.
+- The API is stateless (no session cookie), so send the `Authorization` header on every request.
+- The JSON comes from `com.gcu.model.ProductDTO`, not the entity, so it never shows password hashes or loops
+  through Product -> Inventory -> Product.
+- The web pages still use the Milestone 6 form login. The two filter chains are picked by URL with `@Order`.
+
+Try it (sign up an account on the site first):
+
+    curl -i -u yourname:yourpassword http://localhost:8080/api/products
+    curl -i -u yourname:yourpassword http://localhost:8080/api/products/1
+
+In Postman: Authorization tab, Type **Basic Auth**, enter your username and password.
+Tests: `Milestone7Tests` (12 tests, API-01 to API-12 in the test plan).
+
 ## Notes / still to do
 
 - Entities are done for the 8 core tables. The other 14 (addresses, promo codes, loyalty, polls, etc.) are next.
