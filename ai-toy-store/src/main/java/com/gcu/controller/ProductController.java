@@ -17,7 +17,7 @@ import com.gcu.data.entity.Product;
 import com.gcu.model.ProductForm;
 
 // admin pages to create, view, update and delete products
-// TODO: lock these down to ADMIN users once we add Spring Security
+// Milestone 6: SecurityConfig only lets users with the ADMIN role open /products/**
 @Controller
 @RequestMapping("/products")
 public class ProductController {

@@ -1,9 +1,16 @@
 package com.gcu.controller;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import javax.validation.Valid;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -16,9 +23,12 @@ import com.gcu.business.UserServiceInterface;
 import com.gcu.data.entity.User;
 import com.gcu.model.LoginForm;
 import com.gcu.model.SignUpForm;
+import com.gcu.security.AppUserDetails;
 
-// for now the logged in user is just saved in the session
-// this will get replaced when we learn Spring Security
+// Milestone 6: Spring Security now handles login (POST /login) and logout (POST /logout),
+// see SecurityConfig. This controller only shows the login page, handles registration,
+// and shows the account page for the logged in user (@AuthenticationPrincipal).
+// Before Milestone 6 the logged in user was kept in the HttpSession as "userId".
 @Controller
 public class AccountController {
 
@@ -42,7 +52,7 @@ public class AccountController {
 
 	@PostMapping("/sign-up")
 	public String signUp(@Valid @ModelAttribute SignUpForm signUpForm, BindingResult result, Model model,
-			HttpSession session) {
+			HttpServletRequest request) {
 		if (signUpForm.getEmail() != null && userService.emailTaken(signUpForm.getEmail())) {
 			result.rejectValue("email", "duplicate", "An account with that email already exists");
 		}
@@ -53,11 +63,15 @@ public class AccountController {
 			model.addAttribute("title", "Sign Up");
 			return "sign-up";
 		}
+		// the password is hashed with BCrypt inside register() before it is saved
 		User user = userService.register(signUpForm);
-		saveToSession(session, user);
+		logIn(request, user);
 		return "redirect:/account";
 	}
 
+	// shows the login page. The form posts to /login, which Spring Security handles:
+	// it calls userService.loadUserByUsername() and checks the password with BCrypt.
+	// ?error, ?logout and ?denied messages are shown by login.html
 	@GetMapping("/login")
 	public String loginForm(Model model) {
 		model.addAttribute("title", "Login");
@@ -65,50 +79,39 @@ public class AccountController {
 		return "login";
 	}
 
-	@PostMapping("/login")
-	public String login(@Valid @ModelAttribute LoginForm loginForm, BindingResult result, Model model,
-			HttpSession session) {
-		User user = null;
-		if (!result.hasErrors()) {
-			user = userService.login(loginForm.getUsername(), loginForm.getPassword());
-			if (user == null) {
-				result.reject("badLogin", "Username or password is incorrect");
-			}
-		}
-		if (result.hasErrors()) {
-			model.addAttribute("title", "Login");
-			return "login";
-		}
-		saveToSession(session, user);
-		return "redirect:/account";
-	}
-
-	@GetMapping("/logout")
-	public String logout(HttpSession session) {
-		session.invalidate();
-		return "redirect:/home";
-	}
-
+	// SecurityConfig only lets logged in users reach this page
 	@GetMapping("/account")
-	public String account(HttpSession session, Model model) {
-		Long userId = (Long) session.getAttribute("userId");
-		if (userId == null) {
-			return "redirect:/login";
-		}
-		User user = userService.getUser(userId);
+	public String account(@AuthenticationPrincipal AppUserDetails principal, Model model) {
+		User user = userService.getUser(principal.getId());
 		if (user == null) {
-			// user is gone (for example the in-memory list was reset by a restart)
-			session.invalidate();
+			// the account is gone (for example the in-memory list was reset by a restart)
+			SecurityContextHolder.clearContext();
 			return "redirect:/login";
 		}
 		model.addAttribute("title", "My Account");
 		model.addAttribute("user", user);
-		model.addAttribute("orders", orderService.getOrdersForUser(userId));
+		model.addAttribute("orders", orderService.getOrdersForUser(user.getId()));
 		return "account";
 	}
 
-	private void saveToSession(HttpSession session, User user) {
-		session.setAttribute("userId", user.getId());
-		session.setAttribute("userName", user.getFirstName());
+	// shown when a logged in user opens a page their role can't use (see SecurityConfig)
+	@GetMapping("/access-denied")
+	public String accessDenied(Model model) {
+		model.addAttribute("title", "Access Denied");
+		return "access-denied";
+	}
+
+	// logs the new user in right after sign-up so they don't have to type their password again.
+	// this is the same thing Spring Security does after a successful form login.
+	private void logIn(HttpServletRequest request, User user) {
+		AppUserDetails principal = new AppUserDetails(user);
+		Authentication auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
+		SecurityContext context = SecurityContextHolder.createEmptyContext();
+		context.setAuthentication(auth);
+		SecurityContextHolder.setContext(context);
+		// new session id after login (prevents session fixation), then save the login in the session
+		HttpSession session = request.getSession(true);
+		request.changeSessionId();
+		session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
 	}
 }

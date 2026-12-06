@@ -4,20 +4,29 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.gcu.data.entity.User;
 import com.gcu.model.SignUpForm;
+import com.gcu.security.AppUserDetails;
 
 // Milestone 2 version of registration and login: no database.
 // Users are kept in a map in memory, so they are gone when the app restarts.
 // There is one test account ready to log in with: testuser (or test@aitoystore.com) / password123
+// Milestone 6: plus an ADMIN account for the product pages: admin / admin123
 // Milestone 3: no @Service anymore. SpringConfig creates this class as the "userService" bean (IoC).
 public class InMemoryUserService implements UserServiceInterface {
 
 	private final Map<Long, User> users = new ConcurrentHashMap<>();
 	private final AtomicLong nextId = new AtomicLong(1);
-	private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+	// Milestone 6: the BCrypt PasswordEncoder bean from SecurityConfig, injected by SpringConfig
+	private final PasswordEncoder passwordEncoder;
+
+	public InMemoryUserService(PasswordEncoder passwordEncoder) {
+		this.passwordEncoder = passwordEncoder;
+	}
 
 	// Spring calls this right after it creates the bean (initMethod in SpringConfig)
 	@Override
@@ -31,6 +40,16 @@ public class InMemoryUserService implements UserServiceInterface {
 		test.setUsername("testuser");
 		test.setPassword("password123");
 		register(test);
+
+		// Milestone 6: an admin account so the product pages can be tried without a database
+		SignUpForm admin = new SignUpForm();
+		admin.setFirstName("Store");
+		admin.setLastName("Admin");
+		admin.setEmail("admin@aitoystore.com");
+		admin.setPhone("602-555-0001");
+		admin.setUsername("admin");
+		admin.setPassword("admin123");
+		register(admin).setRole("ADMIN");
 	}
 
 	// Spring calls this when the app shuts down (destroyMethod in SpringConfig)
@@ -66,9 +85,28 @@ public class InMemoryUserService implements UserServiceInterface {
 	}
 
 	@Override
-	public User login(String usernameOrEmail, String password) {
+	public User findUser(String usernameOrEmail) {
+		if (usernameOrEmail == null || usernameOrEmail.isBlank()) {
+			return null;
+		}
+		String key = usernameOrEmail.trim();
 		// if it has an @ it's an email, otherwise treat it as a username
-		User user = usernameOrEmail.contains("@") ? findByEmail(usernameOrEmail) : findByUsername(usernameOrEmail);
+		return key.contains("@") ? findByEmail(key) : findByUsername(key);
+	}
+
+	// Milestone 6: Spring Security calls this at login (same as the database version)
+	@Override
+	public UserDetails loadUserByUsername(String usernameOrEmail) throws UsernameNotFoundException {
+		User user = findUser(usernameOrEmail);
+		if (user == null) {
+			throw new UsernameNotFoundException("No account for " + usernameOrEmail);
+		}
+		return new AppUserDetails(user);
+	}
+
+	@Override
+	public User login(String usernameOrEmail, String password) {
+		User user = findUser(usernameOrEmail);
 		if (user != null && passwordEncoder.matches(password, user.getPasswordHash())) {
 			return user;
 		}

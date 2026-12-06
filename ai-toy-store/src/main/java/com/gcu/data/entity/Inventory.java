@@ -50,6 +50,11 @@ public class Inventory {
 		return id;
 	}
 
+	// used by ProductDataService (JDBC) when it reads a row from the inventory table
+	public void setId(Long id) {
+		this.id = id;
+	}
+
 	public Product getProduct() {
 		return product;
 	}
@@ -68,5 +73,9 @@ public class Inventory {
 
 	public LocalDateTime getUpdatedAt() {
 		return updatedAt;
+	}
+
+	public void setUpdatedAt(LocalDateTime updatedAt) {
+		this.updatedAt = updatedAt;
 	}
 }

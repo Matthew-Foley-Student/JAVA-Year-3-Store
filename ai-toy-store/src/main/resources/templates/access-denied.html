@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+	layout:decorate="~{layouts/defaultTemplate}">
+<body>
+	<!-- Milestone 6: Spring Security shows this when a logged in user's role can't open a page -->
+	<main class="container account-page" layout:fragment="content" style="min-height: 40vh;">
+		<h1>Access Denied</h1>
+		<p>Your account doesn't have permission to view that page.</p>
+		<a class="btn btn-primary" th:href="@{/home}">Back to home</a>
+	</main>
+</body>
+</html>
