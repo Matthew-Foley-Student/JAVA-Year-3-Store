@@ -71,7 +71,7 @@ body::before {
 }
 
 .header-row .pagination {
-	margin: 50;
+	margin: 50px;
 	align-items: center;
 }
 
@@ -314,7 +314,7 @@ body::before {
 	margin-top: 100px;
 	justify-content: center;
 	width: 700px;
-	height: 700 px;
+	height: 700px;
 }
 
 .faqs-contact-us {
@@ -325,7 +325,6 @@ body::before {
 
 
 
-<<<<<<< HEAD
 .contact-us-body {
 	flex-direction: row;
 	display: flex;
@@ -335,7 +334,6 @@ body::before {
 	margin-top: 50px;
 }
 
-=======
 
 /* white text on the dark background for the account and product pages
    (Matthew's change for login, sign up and create product, plus the other product and account pages) */
@@ -346,4 +344,108 @@ body::before {
 .account-page {
     color: white;
 }
->>>>>>> branch 'backend-milestone2' of https://github.com/Matthew-Foley-Student/JAVA-Year-3-Store
+
+
+/* ==========================================
+   Milestone 8 - Final UI Accessibility
+   ========================================== */
+
+/* Readable text on dark page backgrounds */
+main {
+    color: #f8f9fa;
+    padding-top: 20px;
+    padding-bottom: 30px;
+}
+
+main .text-muted,
+main .text-body-secondary {
+    color: #cbd5e1 !important;
+}
+
+/* Preserve readable text on light surfaces */
+main .card,
+main .modal-content,
+main .drawer,
+main .drawerCart,
+main .bg-white,
+main .bg-light {
+    color: #212529;
+}
+
+main .card .text-muted,
+main .modal-content .text-muted,
+main .drawer .text-muted,
+main .drawerCart .text-muted,
+main .bg-light .text-muted,
+main .bg-white .text-muted {
+    color: #495057 !important;
+}
+
+/* Form controls */
+.form-control,
+.form-select {
+    color: #212529;
+    background-color: #ffffff;
+}
+
+.form-label {
+    font-weight: 500;
+    margin-bottom: 6px;
+}
+
+.form-text {
+    color: inherit;
+    opacity: 0.85;
+}
+
+/* Administrative action buttons */
+.btn-outline-primary {
+    color: #ffffff;
+    background-color: #0755bc;
+    border-color: #0755bc;
+}
+
+.btn-outline-primary:hover {
+    color: #ffffff;
+    background-color: #084298;
+    border-color: #084298;
+}
+
+.btn-outline-danger {
+    color: #ffffff;
+    background-color: #b42335;
+    border-color: #b42335;
+}
+
+.btn-outline-danger:hover {
+    color: #ffffff;
+    background-color: #842029;
+    border-color: #842029;
+}
+
+/* Visible keyboard navigation */
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+a:focus-visible {
+    outline: 3px solid #60a5fa;
+    outline-offset: 3px;
+}
+
+/* Improve navigation hover contrast */
+.pagination .page-item:not(.active) .page-link:hover,
+.nav-pills .nav-link:hover {
+    color: #ffffff;
+    background-color: #084298;
+}
+
+/* Responsive table handling */
+.table-responsive {
+    overflow-x: auto;
+}
+
+/* Consistent dark-theme separators */
+main hr {
+    border-color: #94a3b8;
+    opacity: 0.5;
+}
